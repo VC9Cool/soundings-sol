@@ -1,0 +1,18 @@
+{
+  "name": "soundings-sol",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/model.test.mjs",
+    "snapshot": "node snapshot.mjs"
+  },
+  "devDependencies": {
+    "@orca-so/whirlpools-core": "1.0.3",
+    "@solana/addresses": "5.5.1"
+  }
+}

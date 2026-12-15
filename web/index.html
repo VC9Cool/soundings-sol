@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#082f31">
+  <meta name="description" content="Size a treasury sale of SOL for USDC using two real Solana pools and a CoinGecko benchmark. Compare split size, cost and liquidity stress without connecting a wallet.">
+  <title>Soundings · SOL treasury planner</title>
+  <link rel="icon" href="sonar.svg">
+  <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header>
+  <div class="shell mast">
+    <div class="brand"><img src="sonar.svg" width="36" height="36" alt="">Soundings</div>
+    <span class="subtitle">Treasury planner</span>
+    <nav aria-label="Resources">
+      <button type="button" id="how">Method</button>
+      <button type="button" id="print" class="outlined" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8V2h10v6M5 15H2V8h16v7h-3M5 12h10v6H5zM15 10h.2"/></svg>Print plan</button>
+    </nav>
+  </div>
+</header>
+<main class="shell" id="main">
+  <div class="intro">
+    <div><h1>Sell SOL for USDC</h1><p class="lead">How much fits your cost limit?</p></div>
+    <div class="feed">
+      <div class="stamp"><span id="mode">Loading</span><span id="time"></span></div>
+      <div class="actions"><button id="restore" type="button" hidden>Replay</button>
+        <button class="solid" type="button" id="refresh"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 8a7 7 0 1 0 0 4.25M17 3v5h-5"/></svg><span>Read live data</span></button>
+      </div>
+    </div>
+  </div>
+  <p role="status" id="message" hidden></p>
+  <noscript>Turn on JavaScript to run this local calculator.</noscript>
+  <div id="desk" hidden>
+    <div class="overview">
+      <section class="controls" aria-label="Sale assumptions">
+        <div class="line"><label for="amount">SOL to sell</label><button id="reset">Reset</button></div>
+        <div class="amountBox"><input inputmode="decimal" id="amount" value="8000" autocomplete="off" maxlength="12" aria-describedby="inputHint"><span class="ticker"><i></i>SOL</span></div>
+        <div id="inputHint" class="hint"></div>
+        <div class="line budget"><label for="limit">Cost limit</label><div class="bpBox"><input id="limit" inputmode="numeric" maxlength="3" value="60" aria-label="Cost limit in basis points"><span>bp</span></div></div>
+        <input id="limitSlider" aria-label="Cost limit slider in basis points" type="range" value="60" min="0" max="500" step="1">
+        <p class="hint" id="percent"></p>
+        <fieldset>
+          <legend>Liquidity removed</legend>
+          <div class="selector" id="shocks">
+            <label><input type="radio" name="shock" value="0" checked><span>None</span></label>
+            <label><input type="radio" name="shock" value="25"><span>25%</span></label>
+            <label><input type="radio" name="shock" value="50"><span>50%</span></label>
+          </div>
+          <p class="hint" id="scenario"></p>
+        </fieldset>
+        <div class="sourceLine"><span>Reference <strong id="rate"></strong></span><a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data powered by CoinGecko</a></div>
+      </section>
+      <section class="plot" aria-labelledby="resultTitle">
+        <div class="kpis">
+          <div>
+            <h2 id="resultTitle">Within your limit</h2>
+            <div class="primary"><strong id="fits"></strong> SOL</div>
+            <p id="remaining"></p>
+          </div>
+          <div class="full">
+            <div>Full sale cost</div>
+            <strong id="totalBp"></strong>
+            <div id="result"></div>
+          </div>
+        </div>
+        <div class="graphWrap">
+          <div class="legend"><span id="activeName">Split cost</span><span id="otherName">50% removed</span><span id="guideName">Limit</span></div>
+          <div id="graph" role="slider" tabindex="0" aria-label="Sale size to inspect in SOL" aria-orientation="horizontal">
+            <svg id="chart" aria-hidden="true" preserveAspectRatio="none"></svg>
+            <div id="tooltip" hidden></div>
+          </div>
+        </div>
+        <div class="chartNote"><span>Cost vs. CoinGecko, in bp</span><span>Pick a point to inspect</span></div>
+      </section>
+    </div>
+    <div id="results">
+      <div class="detailBar">
+        <h2>Sale breakdown</h2>
+        <div class="selector" id="inspect" role="group" aria-label="Inspect an order size">
+          <button id="chosen" hidden aria-pressed="true">Selected</button>
+          <button id="cap">Within limit</button>
+          <button id="all" aria-pressed="true">Full sale</button>
+        </div>
+      </div>
+      <div class="ledger">
+        <section class="route" aria-labelledby="routeHeading">
+          <div class="line"><h3 id="routeHeading">Estimated proceeds</h3><span id="badge"></span></div>
+          <div class="number"><strong id="proceeds"></strong> USDC</div>
+          <p id="gain"></p>
+          <div class="splitBar" aria-hidden="true"><i id="left"></i></div>
+          <div class="allocations">
+            <div><h4><i></i>Orca <small id="fee0"></small></h4><strong id="oa"></strong><span id="ob"></span></div>
+            <div><h4><i></i>Raydium <small id="fee1"></small></h4><strong id="ra"></strong><span id="rb"></span></div>
+          </div>
+        </section>
+        <section class="cost" aria-labelledby="costHeading">
+          <div class="line"><h3 id="costHeading">Cost of <span id="size"></span></h3><small>USDC</small></div>
+          <dl>
+            <div><dt>CoinGecko value</dt><dd id="gross"></dd></div>
+            <div><dt>Pool price vs. reference</dt><dd id="basis"></dd></div>
+            <div><dt>Pool fees</dt><dd id="fees"></dd></div>
+            <div><dt>Price impact and rounding</dt><dd id="impact"></dd></div>
+            <div class="sum"><dt>Total cost <span id="detailBp"></span></dt><dd id="total"></dd></div>
+          </dl>
+          <p class="hint" id="precision"></p>
+        </section>
+      </div>
+      <p class="warning" id="partial" hidden></p>
+      <section class="audit" aria-labelledby="proofTitle">
+        <div class="checkIntro">
+          <div><h3 id="proofTitle">Test against real swaps</h3><p>Compare two public vault changes with the model, down to one micro-USDC.</p></div>
+          <button class="outlined" id="verify">Verify on Solana</button>
+        </div>
+        <div role="status" id="proof" hidden></div>
+      </section>
+      <details id="sources">
+        <summary>Check the sources and assumptions</summary>
+        <dl id="sourcesList"></dl>
+        <p>Both pools and four token vaults come from one Solana response. The initial read only selects tick-array addresses. CoinGecko updates independently. Source timing can move the result above or below the reference.</p>
+        <p id="rawCost"></p><p id="sourceNote"></p>
+      </details>
+    </div>
+  </div>
+  <p id="announce" class="sr" aria-live="polite"></p>
+  <footer><span>Planning only. No execution, wallet connection or guaranteed fill.</span><button id="math">How it works</button></footer>
+</main>
+<dialog id="method" aria-labelledby="methodLabel">
+  <form method="dialog"><h2 id="methodLabel">How it works</h2><button value="close" aria-label="Close">Close</button></form>
+  <div class="explain">
+    <h3>One order, two pools</h3>
+    <p>A treasury holds SOL and needs USDC. Set a maximum cost against the market reference. One basis point (bp) is 0.01%. The planner sells wrapped SOL, treating 1 SOL as 1 wSOL.</p>
+    <h3>What counts as cost?</h3>
+    <p>CoinGecko SOL/USD divided by USDC/USD gives the benchmark. A difference between that benchmark and the weighted pool price, pool fees and the price movement caused by your size all contribute to the gap. A negative gap means the pools beat that reference at these times. It does not guarantee a profit.</p>
+    <h3>Where does the split come from?</h3>
+    <p>The sale is divided into 1,000 equal lots. At each size we check every whole-lot split between two specific pools. The highest complete USDC output wins. “Within your limit” uses the largest tested size meeting the limit, up to your ticket. Each size starts from the same initial state. These are independent what-if scenarios. Selling consecutive batches changes the price.</p>
+    <p>Orca uses the active liquidity and initialized ticks in three arrays. Beyond the last available tick that leg is excluded. Raydium uses the v4 swap-only curve after subtracting unsettled PnL. We calculate in lamports and micro-USDC and round against the trader.</p>
+    <h3>What if liquidity leaves?</h3>
+    <p>Each stress test reduces active liquidity across every Orca band and both Raydium reserves by the same percentage. It preserves the starting price to rounding precision. It is a sensitivity test. No probability is attached.</p>
+    <h3>Before relying on a number</h3>
+    <p>Only two pools are sampled. Other routes may pay more. Quotes exclude gas, priority fees, account setup, routing costs, MEV, delays and competing trades. The two legs may not execute together. Get a fresh executable quote before making a decision.</p>
+    <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data powered by CoinGecko</a>
+  </div>
+</dialog>
+</body>
+</html>
